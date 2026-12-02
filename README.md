@@ -204,16 +204,20 @@ be edited.
 
 ### Own server (VPS, Plesk, nginx …)
 
-Point the document root at `htdocs/`. For nginx replicate the three things the
-`.htaccess` does: `location ~ ^/(app|storage)(/|$) { return 404; }`, `error_page 404
-/404.php;`, and the old-WordPress-path redirects listed in `MIGRATION.md`.
+Point the document root at `htdocs/`. For nginx replicate what the `.htaccess` does:
+`location ~ ^/(app|storage)(/|$) { return 404; }`, `error_page 404 /404.php;`, the
+old-WordPress-path redirects listed in `MIGRATION.md`, and the canonical redirect to
+`https://www.` (see [Redirects](#redirects)).
 
 ### Redirects
 
-- `http://` → `https://www.reichi.com` (301) and the alias domains `reichi.com`,
-  `reichi.at`, `christianreichinger.at`, `christianreichinger.com` → `https://www.reichi.com`.
-  Preferably via the hosting panel; otherwise the commented block in `.htaccess`.
-  Confirm the alias domains are all still owned before configuring.
+- Canonical host for every site is `https://www.` (301). Apex and plain `http://` are
+  redirected there by `.htaccess`: `reichi.com` → `https://www.reichi.com`,
+  `reichi.it` → `https://www.reichi.it`, `rstream.at` → `https://www.rstream.at`.
+  Alias domains on the reichi.com vhost (`reichi.at`, `christianreichinger.at`,
+  `christianreichinger.com`) follow the same rule to `https://www.reichi.com`.
+  The department rules match only their own hostname, so `www.reichi.com/it/` is not
+  rewritten to `www.reichi.it/it/`.
 - Old WordPress paths (`/wp-content/…`, `/feed/`, `/xmlrpc.php`) → `/` (301): already in
   `.htaccess`.
 - HSTS: enable `Strict-Transport-Security` (commented in `.htaccess`) only after HTTPS
@@ -292,14 +296,15 @@ overrides from `config.php` → `'sites' => ['it' => […]]`.
 3. Create the mailboxes or aliases **`reichi@reichi.it`** (recipient) and
    **`website@reichi.it`** (sender) so the host accepts the sender address (SPF/DMARC).
    Both names are preset in `config.php` under `sites.it`.
-4. Open `https://reichi.it/` and check: page, Impressum, Datenschutz, a test inquiry.
-5. When that works, set `sites.it.enforce_host` to `'reichi.it'` in `config.php`. From then
-   on `https://www.reichi.com/it/…` answers with a permanent redirect to `https://reichi.it/…`.
+4. Open `https://www.reichi.it/` and check: page, Impressum, Datenschutz, a test inquiry.
+   `http://` and `https://reichi.it/` redirect there (301) via `it/.htaccess`.
+5. When that works, set `sites.it.enforce_host` to `'www.reichi.it'` in `config.php`. From then
+   on `https://www.reichi.com/it/…` answers with a permanent redirect to `https://www.reichi.it/…`.
    Until then the folder stays reachable as `www.reichi.com/it/` – automatically with
    `noindex`, because the code detects that it is running in a subfolder.
 6. Optional: a second Turnstile widget for the domain reichi.it (or add reichi.it to the
    existing widget) and enter its keys under `sites.it.turnstile`.
-7. Optional: Search Console property for `https://reichi.it/`, sitemap `https://reichi.it/sitemap.xml`.
+7. Optional: Search Console property for `https://www.reichi.it/`, sitemap `https://www.reichi.it/sitemap.xml`.
 
 Why copies of `style.css`, `main.js`, `grain.png` and `grain-frames.png` inside `it/assets/`: once the domain
 points at `it/`, the browser cannot load anything from the parent folder. PHP can (`../app/`),
@@ -370,7 +375,8 @@ Same steps as for reichi.it, with these names:
    HTTPS enabled.
 2. Mailboxes or aliases **`office@rstream.at`** (recipient) and **`website@rstream.at`**
    (sender), preset in `config.php` under `sites.rstream`.
-3. Check `https://www.rstream.at/` (page, Impressum, Datenschutz, test inquiry), then set
+3. Check `https://www.rstream.at/` (page, Impressum, Datenschutz, test inquiry).
+   `http://` and `https://rstream.at/` redirect there (301) via `rstream/.htaccess`. Then set
    `sites.rstream.enforce_host` to `'www.rstream.at'`. Until then the folder is reachable as
    `www.reichi.com/rstream/` with `noindex`.
 4. Optional: Turnstile widget for rstream.at (`sites.rstream.turnstile`), Search Console

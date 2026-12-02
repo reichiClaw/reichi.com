@@ -2,4 +2,4 @@ User-agent: *
 Allow: /
 Disallow: /contact.php
 
-Sitemap: https://reichi.it/sitemap.xml
+Sitemap: https://www.reichi.it/sitemap.xml

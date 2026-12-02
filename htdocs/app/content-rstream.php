@@ -282,7 +282,7 @@ return [
                 'id' => 'reichi-it',
                 'name' => 'reichi.it',
                 'text' => 'Event-IT: Netzwerk, WLAN und Internet-Uplink am Gelände – die Leitung für den Stream.',
-                'url' => 'https://reichi.it/',
+                'url' => 'https://www.reichi.it/',
                 'link_label' => 'reichi.it',
                 // Helle Fassung (tools/build-it-brand.py) – passt so auf den dunklen Grund
                 'logo' => ['file' => 'reichi-it.png', 'width' => 760, 'height' => 175, 'alt' => 'reichi.it'],
@@ -334,7 +334,7 @@ return [
         'credits' => null,
         'links' => [
             ['label' => 'reichi.com', 'note' => 'Tontechnik & Touring', 'url' => 'https://www.reichi.com/', 'me' => true],
-            ['label' => 'reichi.it', 'note' => 'Event-IT', 'url' => 'https://reichi.it/', 'me' => true],
+            ['label' => 'reichi.it', 'note' => 'Event-IT', 'url' => 'https://www.reichi.it/', 'me' => true],
         ],
     ],
 

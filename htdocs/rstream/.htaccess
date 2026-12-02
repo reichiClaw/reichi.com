@@ -15,6 +15,12 @@ AddDefaultCharset UTF-8
 # /rstream/404.php). Ein relativer Rewrite in diesem Ordner trifft beide Fälle.
 <IfModule mod_rewrite.c>
   RewriteEngine On
+  # Nur der eigene Host: www.reichi.com/rstream/ darf hier nicht umgeschrieben werden.
+  RewriteCond %{HTTP_HOST} ^rstream\.at$ [NC,OR]
+  RewriteCond %{HTTP_HOST} ^www\.rstream\.at$ [NC]
+  RewriteCond %{HTTPS} off [OR]
+  RewriteCond %{HTTP_HOST} !^www\.rstream\.at$ [NC]
+  RewriteRule ^ https://www.rstream.at%{REQUEST_URI} [R=301,L]
   RewriteCond %{REQUEST_FILENAME} !-f
   RewriteCond %{REQUEST_FILENAME} !-d
   RewriteRule ^ 404.php [L]

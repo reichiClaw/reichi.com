@@ -20,14 +20,15 @@ ErrorDocument 404 /404.php
 # Zeichensatz für Textdateien
 AddDefaultCharset UTF-8
 
-# Konsistente Weiterleitung auf die kanonische Domain (https://www.reichi.com).
-# Erst aktivieren, wenn HTTPS eingerichtet ist; Alias-Domains siehe README.md.
-#<IfModule mod_rewrite.c>
-#  RewriteEngine On
-#  RewriteCond %{HTTPS} off [OR]
-#  RewriteCond %{HTTP_HOST} !^www\.reichi\.com$ [NC]
-#  RewriteRule ^ https://www.reichi.com%{REQUEST_URI} [R=301,L]
-#</IfModule>
+# Kanonische Adresse: https://www.reichi.com. Apex (reichi.com) und http://
+# landen dort. Gilt für diesen Webroot; reichi.it und rstream.at haben dieselbe
+# Regel in ihrem eigenen Ordner, begrenzt auf den eigenen Hostnamen.
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteCond %{HTTPS} off [OR]
+  RewriteCond %{HTTP_HOST} !^www\.reichi\.com$ [NC]
+  RewriteRule ^ https://www.reichi.com%{REQUEST_URI} [R=301,L]
+</IfModule>
 
 # Alte WordPress-Pfade: Medien-URLs der alten Installation auf die Startseite leiten.
 <IfModule mod_rewrite.c>

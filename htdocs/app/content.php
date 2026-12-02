@@ -320,7 +320,7 @@ return [
                 'id' => 'reichi-it',
                 'name' => 'reichi.it',
                 'text' => 'Event-IT: Netzwerk, WLAN und Support für Festivals und Events.',
-                'url' => 'https://reichi.it/',
+                'url' => 'https://www.reichi.it/',
                 'link_label' => 'reichi.it',
                 // Erzeugt aus assets-src/brand/reichi-it-logo-dark.svg (tools/build-it-brand.py)
                 'logo' => ['file' => 'reichi-it.png', 'width' => 760, 'height' => 175, 'alt' => 'reichi.it'],

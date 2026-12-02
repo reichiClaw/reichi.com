@@ -119,19 +119,20 @@ return [
     // Abteilungs-Websites: reichi.it (Ordner htdocs/it/, Inhalte in app/content-it.php) und
     // rstream.at (Ordner htdocs/rstream/, Inhalte in app/content-rstream.php)
     // ------------------------------------------------------------------
-    // Die Domain reichi.it wird im Hosting-Panel auf den Ordner it/ gelegt; die Seite ist
-    // dann unter https://reichi.it/ erreichbar (und technisch auch unter www.reichi.com/it/,
-    // dort automatisch mit noindex). Gleiches gilt für rstream.at und den Ordner rstream/.
+    // Die Domain reichi.it wird im Hosting-Panel auf den Ordner it/ gelegt. Kanonisch ist
+    // https://www.reichi.it/ (Apex und http leitet die .htaccess dorthin). Technisch auch
+    // unter www.reichi.com/it/ erreichbar, dort automatisch mit noindex. Gleiches gilt für
+    // rstream.at (https://www.rstream.at/) und den Ordner rstream/.
     // Alle Werte je Website überlagern die Grundwerte oben.
     'sites' => [
         'it' => [
-            'base_url' => 'https://reichi.it',
+            'base_url' => 'https://www.reichi.it',
             // true = base_url zeigt direkt auf den Ordner it/; Links in canonical/og:url/sitemap
             // enthalten den lokalen Unterordner dann nicht.
             'own_domain' => true,
-            // Leer = aus. 'reichi.it' = Aufrufe über eine andere Adresse (www.reichi.com/it/)
-            // werden dauerhaft (301) auf die eigene Domain umgeleitet. Erst setzen, wenn die
-            // Domain im Panel eingerichtet ist und https://reichi.it/ funktioniert.
+            // Leer = aus. Ein gesetzter Wert leitet Aufrufe über eine andere Adresse
+            // (www.reichi.com/it/) dauerhaft (301) auf base_url um. Das Ziel ist der Host
+            // von base_url, hier https://www.reichi.it/.
             'enforce_host' => '',
             'site_name' => 'reichi.it',
             'mail_to' => 'reichi@reichi.it',

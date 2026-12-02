@@ -185,9 +185,9 @@ portrait crops exist for the two images that need a different mobile composition
     statement's `[BESTÄTIGEN]` marks apply to reichi.it as well (same hosting).
 13. **reichi.it – domain, mail, redirect**: map the domain to the `it/` folder, create
     `reichi@reichi.it` and `website@reichi.it`, test an inquiry, then set
-    `sites.it.enforce_host` (`README.md`, section *reichi.it*). The link „reichi.it“ in the
-    projects row of reichi.com points at `https://reichi.it/` – it is live only after the
-    domain is mapped.
+    `sites.it.enforce_host` (`README.md`, section *reichi.it*). The canonical host is
+    `https://www.reichi.it/`, same as the other two sites. The link „reichi.it“ in the
+    projects row of reichi.com points there.
 14. **rstream.at – facts to confirm before go-live**: the texts in `app/content-rstream.php`
     use only what is known (same media owner, `office@rstream.at`, same phone and address,
     since 2007 in live production, the old site's one line „Live streaming.“). The service
