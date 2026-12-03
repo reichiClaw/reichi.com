@@ -151,7 +151,7 @@ return [
         'rstream' => [
             'base_url' => 'https://www.rstream.at',
             'own_domain' => true,
-            // Leer lassen. www.reichi.com/rstream/ und /stream/ leitet die .htaccess bereits
+            // Leer lassen. www.reichi.com/rstream/ leitet die .htaccess bereits
             // nach https://www.rstream.at/ um. Ein gesetzter Wert würde dasselbe zusätzlich
             // in PHP tun und eine lokale Kopie (Host 127.0.0.1) auf die Live-Domain schicken.
             'enforce_host' => '',
