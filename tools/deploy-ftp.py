@@ -112,7 +112,45 @@ class NatPoolFTPS(FTP_TLS):
                 continue
         raise error_temp("no reachable passive port")
 
-    def ntransfercmd(self, cmd, rest=None):
+    def _close_control(self):
+        # Pure-FTPd waits in poll() for a matching data IP and does not read
+        # the control socket there. Closing it is what ends that session
+        # (POLLHUP); QUIT would sit unread until the idle timer.
+        sock = getattr(self, "sock", None)
+        if sock is not None:
+            try:
+                sock.close()
+            except OSError:
+                pass
+            self.sock = None
+
+    def _relogin(self):
+        self._close_control()
+        time.sleep(3)
+        self.connect(self._login_host, 21)
+        self.auth()
+        self.login(self._login_user, self._login_pass)
+        self.prot_p()
+        self.set_pasv(True)
+
+    def _reconnect_data(self, host, port):
+        """Connect again to a listener Pure-FTPd is still polling.
+
+        A wrong source IP is an immediate EOF and the listener stays open.
+        A timeout means this attempt was blackholed; the same port is tried
+        again because the server will not send 425 or accept a new command
+        until a matching data connection arrives or the control connection drops.
+        """
+        for _ in range(20):
+            self.data_tries += 1
+            time.sleep(0.05)
+            try:
+                return socket.create_connection((host, port), 4, source_address=self.source_address)
+            except (TimeoutError, OSError):
+                continue
+        return None
+
+    def _transfer_once(self, cmd, rest):
         host, port, conn = self._pasv_socket()
         if rest is not None:
             self.sendcmd("REST %s" % rest)
@@ -138,40 +176,9 @@ class NatPoolFTPS(FTP_TLS):
                     peek = b""
                 if peek == b"":
                     conn.close()
-                    self.data_tries += 1
-                    time.sleep(0.05)
-                    conn = None
-                    for _ in range(6):
-                        try:
-                            conn = socket.create_connection(
-                                (host, port), 4, source_address=self.source_address)
-                            break
-                        except (TimeoutError, OSError):
-                            self.data_tries += 1
+                    conn = self._reconnect_data(host, port)
                     if conn is None:
-                        # The listener may already have been dropped. A 425 on the
-                        # control connection lets us ask for a new port; silence
-                        # means the server is still in accept() and this session
-                        # must be closed rather than replaced with another login.
-                        previous = self.sock.gettimeout()
-                        self.sock.settimeout(8)
-                        try:
-                            resp = self.getresp()
-                        except (TimeoutError, OSError, EOFError):
-                            raise error_temp("data connection lost while retrying")
-                        finally:
-                            self.sock.settimeout(previous)
-                        if resp[0] == "1":
-                            resp = self.getresp()
-                        if resp[0] != "4":
-                            raise error_reply(resp)
-                        host, port, conn = self._pasv_socket()
-                        if rest is not None:
-                            self.sendcmd("REST %s" % rest)
-                        self.putcmd(cmd)
-                        ctrl = self.sock
-                        tries = 0
-                        continue
+                        raise error_temp("data connection lost while retrying")
                     continue
             resp = self.getresp()
             if resp[0] == "2":
@@ -186,6 +193,19 @@ class NatPoolFTPS(FTP_TLS):
         if self._prot_p:
             conn = self.context.wrap_socket(conn, server_hostname=self.host, session=self.sock.session)
         return conn, None
+
+    def ntransfercmd(self, cmd, rest=None):
+        last = None
+        for attempt in range(3):
+            try:
+                return self._transfer_once(cmd, rest)
+            except error_temp as exc:
+                last = exc
+                if attempt == 2:
+                    break
+                print("    data connection failed, opening a new session", file=sys.stderr)
+                self._relogin()
+        raise error_temp("data connection never accepted (%s)" % last)
 
     def listdir(self, path):
         out = []
@@ -293,13 +313,15 @@ def compare(ftp, local, server, cache):
 def cmd_list(args):
     ftp = connect(args.verbose)
     n = 0
-    for full, kind, size, modified, mode in ftp.walk("/"):
-        n += 1
-        if kind == "dir":
-            print(f"D {mode or '-':>6} {'':>9} {modified or '-'} {full}/")
-        else:
-            print(f"F {mode or '-':>6} {size:>9} {modified or '-'} {full}")
-    ftp.quit_quiet()
+    try:
+        for full, kind, size, modified, mode in ftp.walk("/"):
+            n += 1
+            if kind == "dir":
+                print(f"D {mode or '-':>6} {'':>9} {modified or '-'} {full}/")
+            else:
+                print(f"F {mode or '-':>6} {size:>9} {modified or '-'} {full}")
+    finally:
+        ftp.quit_quiet()
     print(f"# {n} entries, {ftp.transfers} transfers, {ftp.data_tries} data connects", file=sys.stderr)
 
 
@@ -316,6 +338,13 @@ def report(to_upload, identical, server_only, local, server):
 
 def cmd_diff(args, do_upload=False):
     ftp = connect(args.verbose)
+    try:
+        _cmd_diff(ftp, args, do_upload)
+    finally:
+        ftp.quit_quiet()
+
+
+def _cmd_diff(ftp, args, do_upload):
     local = local_tree()
     server, dirs = server_tree(ftp)
     print(f"# local files: {len(local)}, server files: {len(server)}")
@@ -332,7 +361,6 @@ def cmd_diff(args, do_upload=False):
     report(to_upload, identical, server_only, local, server)
 
     if not do_upload or args.dry_run:
-        ftp.quit_quiet()
         print("\n# nothing uploaded" + (" (dry run)" if do_upload else ""))
         return
 
@@ -366,7 +394,6 @@ def cmd_diff(args, do_upload=False):
         if leftovers:
             ok = False
             print(f"  temp files left in {directory}: {leftovers}")
-    ftp.quit_quiet()
     print(f"\n# {len(uploaded)} files uploaded, {ftp.transfers} transfers, {ftp.data_tries} data connects, "
           f"all verified: {ok}")
     sys.exit(0 if ok else 1)

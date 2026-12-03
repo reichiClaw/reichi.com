@@ -217,7 +217,9 @@ old-WordPress-path redirects listed in `MIGRATION.md`, and the canonical redirec
   Alias domains on the reichi.com vhost (`reichi.at`, `christianreichinger.at`,
   `christianreichinger.com`) follow the same rule to `https://www.reichi.com`.
   The department rules match only their own hostname, so `www.reichi.com/it/` is not
-  rewritten to `www.reichi.it/it/`.
+  rewritten to `www.reichi.it/it/`. A request for that folder over `http://` is
+  upgraded to `https://` on the same host. With `enforce_host` set, PHP then redirects
+  to the department's canonical URL.
 - Old WordPress paths (`/wp-content/…`, `/feed/`, `/xmlrpc.php`) → `/` (301): already in
   `.htaccess`.
 - HSTS: enable `Strict-Transport-Security` (commented in `.htaccess`) only after HTTPS

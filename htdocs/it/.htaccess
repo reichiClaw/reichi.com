@@ -15,6 +15,11 @@ AddDefaultCharset UTF-8
 # /it/404.php). Ein relativer Rewrite in diesem Ordner trifft beide Fälle.
 <IfModule mod_rewrite.c>
   RewriteEngine On
+  # Die Rewrite-Regeln der übergeordneten .htaccess gelten in diesem Ordner nicht.
+  # http://www.reichi.com/it/ deshalb hier auf https heben, ohne den Host zu wechseln.
+  RewriteCond %{HTTPS} off
+  RewriteCond %{HTTP_HOST} !^(www\.)?reichi\.it$ [NC]
+  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
   # Nur der eigene Host: www.reichi.com/it/ darf hier nicht umgeschrieben werden,
   # sonst würde /it/impressum/ zu www.reichi.it/it/impressum/.
   RewriteCond %{HTTP_HOST} ^reichi\.it$ [NC,OR]

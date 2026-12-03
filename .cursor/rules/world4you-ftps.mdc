@@ -34,8 +34,13 @@ allow up to 400. This leaves no hanging sessions.
 
 Some passive ports are blackholed (the TCP handshake never completes). Probe the port
 *before* LIST/RETR/STOR. On a timeout, send a new PASV on the same login — the server
-closes the old listener and does not sit in accept(). Starting the transfer first produces
-no 425 for minutes and holds the session. Do not open a second login to recover.
+closes the old listener and does not sit in accept().
+
+Once the transfer command is sent, Pure-FTPd polls until a data connection comes from
+the control IP. It does not read QUIT and it does not send 425 for a wrong IP; the
+session ends on control-connection hangup or after the idle timer (about 15 minutes).
+If the accepted port then stops answering, close that control socket before any new
+login. A second login while the first is still polling is what hits the 8-session limit.
 
 Reference implementation: `tools/deploy-ftp.py` in `github.com/reichiClaw/reichi.com`
 (`list` / `diff` / `deploy [--dry-run]`, stdlib only). Copy it into other World4You repos;
