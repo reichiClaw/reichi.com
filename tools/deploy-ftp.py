@@ -140,10 +140,38 @@ class NatPoolFTPS(FTP_TLS):
                     conn.close()
                     self.data_tries += 1
                     time.sleep(0.05)
-                    try:
-                        conn = socket.create_connection((host, port), 4, source_address=self.source_address)
-                    except (TimeoutError, OSError):
-                        raise error_temp("data connection lost while retrying")
+                    conn = None
+                    for _ in range(6):
+                        try:
+                            conn = socket.create_connection(
+                                (host, port), 4, source_address=self.source_address)
+                            break
+                        except (TimeoutError, OSError):
+                            self.data_tries += 1
+                    if conn is None:
+                        # The listener may already have been dropped. A 425 on the
+                        # control connection lets us ask for a new port; silence
+                        # means the server is still in accept() and this session
+                        # must be closed rather than replaced with another login.
+                        previous = self.sock.gettimeout()
+                        self.sock.settimeout(8)
+                        try:
+                            resp = self.getresp()
+                        except (TimeoutError, OSError, EOFError):
+                            raise error_temp("data connection lost while retrying")
+                        finally:
+                            self.sock.settimeout(previous)
+                        if resp[0] == "1":
+                            resp = self.getresp()
+                        if resp[0] != "4":
+                            raise error_reply(resp)
+                        host, port, conn = self._pasv_socket()
+                        if rest is not None:
+                            self.sendcmd("REST %s" % rest)
+                        self.putcmd(cmd)
+                        ctrl = self.sock
+                        tries = 0
+                        continue
                     continue
             resp = self.getresp()
             if resp[0] == "2":
