@@ -32,6 +32,11 @@ control + data socket. Data socket readable with EOF → rejected, reconnect to 
 Control socket shows `150` → accepted; TLS-wrap the data socket now. ~8 attempts per transfer,
 allow up to 400. This leaves no hanging sessions.
 
+Some passive ports are blackholed (the TCP handshake never completes). Probe the port
+*before* LIST/RETR/STOR. On a timeout, send a new PASV on the same login — the server
+closes the old listener and does not sit in accept(). Starting the transfer first produces
+no 425 for minutes and holds the session. Do not open a second login to recover.
+
 Reference implementation: `tools/deploy-ftp.py` in `github.com/reichiClaw/reichi.com`
 (`list` / `diff` / `deploy [--dry-run]`, stdlib only). Copy it into other World4You repos;
 only the protected-paths list and the secret prefix need adjusting.

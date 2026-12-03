@@ -22,6 +22,9 @@ Rules, matching the installation chapter of README.md:
 
 Host quirks handled here (World4You, Pure-FTPd):
   - TLS 1.3 data connections are reset by the server, so TLS is capped at 1.2;
+  - some passive ports never answer. The port is probed before the transfer command;
+    a dead port is dropped with a new PASV on the same login. Starting the transfer
+    first would leave the server in accept() with no 425 for minutes;
   - the server refuses passive data connections whose source IP differs from the control
     connection (anti-FXP), closes them and keeps waiting. From a network that leaves through
     a NAT pool (several public IPs chosen per TCP connection, e.g. a cloud VM) stock clients
@@ -92,68 +95,65 @@ class NatPoolFTPS(FTP_TLS):
             return welcome
         raise error_temp("control connection never accepted (%s)" % last)
 
-    def ntransfercmd(self, cmd, rest=None):
-        rounds = 0
-        while True:
-            rounds += 1
-            if rounds > 40:
-                raise error_temp("data connection never accepted after %d rounds" % rounds)
+    def _pasv_socket(self):
+        """Return a TCP connection to a passive port that actually answers.
+
+        A new PASV replaces the previous listener. Probing before the transfer
+        command keeps that exchange on the control connection: a blackholed
+        port never starts a transfer, so the server does not sit in accept().
+        """
+        for _ in range(40):
             host, port = self.makepasv()
-            if rest is not None:
-                self.sendcmd("REST %s" % rest)
-            # Send the command first so the server enters its accept loop.
-            self.putcmd(cmd)
-            ctrl = self.sock
             self.data_tries += 1
             try:
-                conn = socket.create_connection((host, port), 4, source_address=self.source_address)
+                return host, port, socket.create_connection(
+                    (host, port), 4, source_address=self.source_address)
             except (TimeoutError, OSError):
-                # This passive port is unreachable. Read the server's 425 on the
-                # same control connection, then ask for a different port.
-                previous = self.sock.gettimeout()
-                self.sock.settimeout(90)
-                try:
-                    resp = self.getresp()
-                finally:
-                    self.sock.settimeout(previous)
-                if resp[:3] not in ("425", "426") and resp[0] != "4":
-                    raise error_reply(resp)
                 continue
-            tries = 0
-            while True:
-                tries += 1
-                if tries > 40:
+        raise error_temp("no reachable passive port")
+
+    def ntransfercmd(self, cmd, rest=None):
+        host, port, conn = self._pasv_socket()
+        if rest is not None:
+            self.sendcmd("REST %s" % rest)
+        # The listener is already open. The command moves the server into accept,
+        # where it checks that this data socket comes from the control IP.
+        self.putcmd(cmd)
+        ctrl = self.sock
+        tries = 0
+        while True:
+            tries += 1
+            if tries > 40:
+                conn.close()
+                raise error_temp("data connection rejected too often")
+            # Whoever speaks first decides: control -> 150 (accepted); data -> EOF (rejected).
+            readable, _, _ = select.select([ctrl, conn], [], [], self.timeout)
+            if not readable:
+                conn.close()
+                raise error_temp("data connection: no reaction from server")
+            if conn in readable and ctrl not in readable:
+                try:
+                    peek = conn.recv(1, socket.MSG_PEEK)
+                except OSError:
+                    peek = b""
+                if peek == b"":
                     conn.close()
-                    raise error_temp("data connection rejected too often")
-                # Whoever speaks first decides: control -> 150 (accepted); data -> EOF (rejected).
-                readable, _, _ = select.select([ctrl, conn], [], [], self.timeout)
-                if not readable:
-                    conn.close()
-                    raise error_temp("data connection: no reaction from server")
-                if conn in readable and ctrl not in readable:
+                    self.data_tries += 1
+                    time.sleep(0.05)
                     try:
-                        peek = conn.recv(1, socket.MSG_PEEK)
-                    except OSError:
-                        peek = b""
-                    if peek == b"":
-                        conn.close()
-                        self.data_tries += 1
-                        time.sleep(0.05)
-                        try:
-                            conn = socket.create_connection((host, port), 4, source_address=self.source_address)
-                        except (TimeoutError, OSError):
-                            raise error_temp("data connection lost while retrying")
-                        continue
+                        conn = socket.create_connection((host, port), 4, source_address=self.source_address)
+                    except (TimeoutError, OSError):
+                        raise error_temp("data connection lost while retrying")
+                    continue
+            resp = self.getresp()
+            if resp[0] == "2":
                 resp = self.getresp()
-                if resp[0] == "2":
-                    resp = self.getresp()
-                if resp[0] != "1":
-                    conn.close()
-                    raise error_reply(resp)
-                break
+            if resp[0] != "1":
+                conn.close()
+                raise error_reply(resp)
             break
-        if self.verbose and rounds > 1:
-            print(f"    data connection accepted after {rounds} rounds", file=sys.stderr)
+        if self.verbose and tries > 1:
+            print(f"    data connection accepted after {tries} attempts", file=sys.stderr)
         self.transfers += 1
         if self._prot_p:
             conn = self.context.wrap_socket(conn, server_hostname=self.host, session=self.sock.session)
