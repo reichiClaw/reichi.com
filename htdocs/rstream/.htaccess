@@ -1,8 +1,8 @@
 # rstream.at – Apache-Konfiguration für den Ordner rstream/.
-# Dieser Ordner ist der Webroot der Domain rstream.at (im Hosting-Panel auf rstream/ gelegt) und
-# gleichzeitig als www.reichi.com/rstream/ erreichbar. Alle Regeln hier funktionieren in beiden
-# Fällen; die Regeln aus der übergeordneten .htaccess (Caching, Kompression, Dotfiles)
-# gelten zusätzlich, sofern der Hoster sie dort auswertet.
+# Dieser Ordner ist der Webroot der Domain rstream.at (im Hosting-Panel auf rstream/ gelegt).
+# Aufrufe über einen anderen Host (www.reichi.com/rstream/) werden auf
+# https://www.rstream.at/ weitergeleitet. Die Regeln aus der übergeordneten .htaccess
+# (Caching, Kompression, Dotfiles) gelten zusätzlich, sofern der Hoster sie dort auswertet.
 
 <IfModule mod_autoindex.c>
   IndexIgnore *
@@ -16,11 +16,12 @@ AddDefaultCharset UTF-8
 <IfModule mod_rewrite.c>
   RewriteEngine On
   # Die Rewrite-Regeln der übergeordneten .htaccess gelten in diesem Ordner nicht.
-  # http://www.reichi.com/rstream/ deshalb hier auf https heben, ohne den Host zu wechseln.
-  RewriteCond %{HTTPS} off
+  # Jeder andere Host (www.reichi.com/rstream/…) geht auf https://www.rstream.at/.
+  # Der relative Pfad dieses Ordners wird angehängt, nicht %{REQUEST_URI}: der enthält
+  # auf www.reichi.com den Präfix /rstream/, den die eigene Domain nicht hat.
   RewriteCond %{HTTP_HOST} !^(www\.)?rstream\.at$ [NC]
-  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
-  # Nur der eigene Host: www.reichi.com/rstream/ darf hier nicht umgeschrieben werden.
+  RewriteRule ^(.*)$ https://www.rstream.at/$1 [R=301,L]
+  # Nur der eigene Host: Apex und http:// landen auf https://www.rstream.at.
   RewriteCond %{HTTP_HOST} ^rstream\.at$ [NC,OR]
   RewriteCond %{HTTP_HOST} ^www\.rstream\.at$ [NC]
   RewriteCond %{HTTPS} off [OR]

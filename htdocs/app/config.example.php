@@ -151,9 +151,9 @@ return [
         'rstream' => [
             'base_url' => 'https://www.rstream.at',
             'own_domain' => true,
-            // Leer = aus. 'www.rstream.at' = Aufrufe über eine andere Adresse (www.reichi.com/rstream/)
-            // werden dauerhaft (301) auf die eigene Domain umgeleitet. Erst setzen, wenn die
-            // Domain im Panel eingerichtet ist und https://www.rstream.at/ funktioniert.
+            // Leer lassen. www.reichi.com/rstream/ und /stream/ leitet die .htaccess bereits
+            // nach https://www.rstream.at/ um. Ein gesetzter Wert würde dasselbe zusätzlich
+            // in PHP tun und eine lokale Kopie (Host 127.0.0.1) auf die Live-Domain schicken.
             'enforce_host' => '',
             'site_name' => 'rstream.at',
             // Postfächer unter rstream.at müssen beim Hoster bestehen (siehe MIGRATION.md).

@@ -216,10 +216,12 @@ old-WordPress-path redirects listed in `MIGRATION.md`, and the canonical redirec
   `reichi.it` → `https://www.reichi.it`, `rstream.at` → `https://www.rstream.at`.
   Alias domains on the reichi.com vhost (`reichi.at`, `christianreichinger.at`,
   `christianreichinger.com`) follow the same rule to `https://www.reichi.com`.
-  The department rules match only their own hostname, so `www.reichi.com/it/` is not
+  The reichi.it rule matches only its own hostname, so `www.reichi.com/it/` is not
   rewritten to `www.reichi.it/it/`. A request for that folder over `http://` is
   upgraded to `https://` on the same host. With `enforce_host` set, PHP then redirects
-  to the department's canonical URL.
+  to `https://www.reichi.it/`. `www.reichi.com/rstream/` and the short path
+  `www.reichi.com/stream/` redirect to `https://www.rstream.at/` (the `/rstream` prefix
+  is removed).
 - Old WordPress paths (`/wp-content/…`, `/feed/`, `/xmlrpc.php`) → `/` (301): already in
   `.htaccess`.
 - HSTS: enable `Strict-Transport-Security` (commented in `.htaccess`) only after HTTPS
@@ -378,9 +380,9 @@ Same steps as for reichi.it, with these names:
 2. Mailboxes or aliases **`office@rstream.at`** (recipient) and **`website@rstream.at`**
    (sender), preset in `config.php` under `sites.rstream`.
 3. Check `https://www.rstream.at/` (page, Impressum, Datenschutz, test inquiry).
-   `http://` and `https://rstream.at/` redirect there (301) via `rstream/.htaccess`. Then set
-   `sites.rstream.enforce_host` to `'www.rstream.at'`. Until then the folder is reachable as
-   `www.reichi.com/rstream/` with `noindex`.
+   `http://` and `https://rstream.at/` redirect there (301) via `rstream/.htaccess`, and so
+   do `www.reichi.com/rstream/` and `www.reichi.com/stream/`. `sites.rstream.enforce_host`
+   can stay empty: the redirect is done in `.htaccess`, before PHP.
 4. Optional: Turnstile widget for rstream.at (`sites.rstream.turnstile`), Search Console
    property and sitemap `https://www.rstream.at/sitemap.xml`.
 

@@ -25,6 +25,9 @@ AddDefaultCharset UTF-8
 # Regel in ihrem eigenen Ordner, begrenzt auf den eigenen Hostnamen.
 <IfModule mod_rewrite.c>
   RewriteEngine On
+  # Kurzform der Streaming-Seite. /rstream/ leitet der Ordner selbst um, weil dessen
+  # eigene Rewrite-Regeln die Regeln hier nicht erben.
+  RewriteRule ^stream(?:/(.*))?$ https://www.rstream.at/$1 [R=301,L]
   RewriteCond %{HTTPS} off [OR]
   RewriteCond %{HTTP_HOST} !^www\.reichi\.com$ [NC]
   RewriteRule ^ https://www.reichi.com%{REQUEST_URI} [R=301,L]
