@@ -92,22 +92,6 @@ class NatPoolFTPS(FTP_TLS):
             return welcome
         raise error_temp("control connection never accepted (%s)" % last)
 
-    def _reopen(self):
-        # QUIT first. A bare close leaves the server session until the 15 min
-        # idle timeout, and eight of those block every further login.
-        try:
-            self.quit()
-        except Exception:
-            try:
-                self.close()
-            except Exception:
-                pass
-        self.connect(self._login_host, 21)
-        self.auth()
-        self.login(self._login_user, self._login_pass)
-        self.prot_p()
-        self.set_pasv(True)
-
     def ntransfercmd(self, cmd, rest=None):
         rounds = 0
         while True:
@@ -120,35 +104,32 @@ class NatPoolFTPS(FTP_TLS):
             # Send the command first so the server enters its accept loop.
             self.putcmd(cmd)
             ctrl = self.sock
-            conn = None
-            # Some passive ports never answer from this network. A few short
-            # attempts, then a fresh session and a new port.
-            for _ in range(3):
-                self.data_tries += 1
+            self.data_tries += 1
+            try:
+                conn = socket.create_connection((host, port), 4, source_address=self.source_address)
+            except (TimeoutError, OSError):
+                # This passive port is unreachable. Read the server's 425 on the
+                # same control connection, then ask for a different port.
+                previous = self.sock.gettimeout()
+                self.sock.settimeout(90)
                 try:
-                    conn = socket.create_connection((host, port), 4, source_address=self.source_address)
-                    break
-                except (TimeoutError, OSError):
-                    time.sleep(0.05)
-            if conn is None:
-                self._reopen()
+                    resp = self.getresp()
+                finally:
+                    self.sock.settimeout(previous)
+                if resp[:3] not in ("425", "426") and resp[0] != "4":
+                    raise error_reply(resp)
                 continue
             tries = 0
             while True:
                 tries += 1
-                self.data_tries += 1
                 if tries > 40:
                     conn.close()
-                    self._reopen()
-                    conn = None
-                    break
+                    raise error_temp("data connection rejected too often")
                 # Whoever speaks first decides: control -> 150 (accepted); data -> EOF (rejected).
                 readable, _, _ = select.select([ctrl, conn], [], [], self.timeout)
                 if not readable:
                     conn.close()
-                    self._reopen()
-                    conn = None
-                    break
+                    raise error_temp("data connection: no reaction from server")
                 if conn in readable and ctrl not in readable:
                     try:
                         peek = conn.recv(1, socket.MSG_PEEK)
@@ -156,13 +137,12 @@ class NatPoolFTPS(FTP_TLS):
                         peek = b""
                     if peek == b"":
                         conn.close()
+                        self.data_tries += 1
                         time.sleep(0.05)
                         try:
                             conn = socket.create_connection((host, port), 4, source_address=self.source_address)
                         except (TimeoutError, OSError):
-                            self._reopen()
-                            conn = None
-                            break
+                            raise error_temp("data connection lost while retrying")
                         continue
                 resp = self.getresp()
                 if resp[0] == "2":
@@ -171,8 +151,6 @@ class NatPoolFTPS(FTP_TLS):
                     conn.close()
                     raise error_reply(resp)
                 break
-            if conn is None:
-                continue
             break
         if self.verbose and rounds > 1:
             print(f"    data connection accepted after {rounds} rounds", file=sys.stderr)
